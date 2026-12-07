@@ -1674,13 +1674,21 @@
     function clearSes() { localStorage.removeItem(SES_KEY); session = null; }
 
     // ── 4択の前: ①意味を隠した一覧 → ②カードを左右にスワイプ ──────
-    // 4択（タグの付け方）は前のまま。スワイプの結果は items[i].swipe に残すだけで、タグには使わない
+    // 「知らない」にスワイプした単語は、4択に出さずにそのまま「未知」にする。「OK」の単語は前のままの4択でタグを決める
     function startFlow() {
       if (session.pre === 'list') { go('wlist'); renderWList(); }
       else if (session.pre === 'cards') { go('wcard'); renderDeck(); }
       else { go('quiz'); renderQuestion(); }
     }
-    function preToQuiz() { delete session.pre; delete session.ci; saveSes(); startFlow(); }
+    function preToQuiz() {
+      session.items.forEach((it, i) => {
+        if (it.swipe !== 'l' || it.done) return;
+        it.done = true; it.word.tag = '未知';
+        const w = db.words.find(w => w.id === it.word.id); if (w) w.tag = '未知';
+        session.queue = session.queue.filter(q => q !== i);
+      });
+      saveDB(); delete session.pre; delete session.ci; saveSes(); startFlow();
+    }
     const preFront = w => session.dir === 'en2ja' ? w.en : w.ja, preBack = w => session.dir === 'en2ja' ? w.ja : w.en;
     function renderWList() {
       const el = document.getElementById('wl'); el.innerHTML = '';
