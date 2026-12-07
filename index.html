@@ -63,6 +63,34 @@
       display: flex
     }
 
+    /* 4択の前の「意味を隠した一覧」と「カード」（塾のアプリと同じ流れ） */
+    #screen-wlist, #screen-wcard { padding: 16px 16px calc(var(--safe-b) + 20px) }
+    .pre-hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 12px }
+    .pre-x { background: none; border: none; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 2px 6px 2px 0 }
+    .pre-ttl { font-weight: 700; flex: 1 }
+    .pre-cap { color: var(--muted); font-size: .8rem; margin-bottom: 10px }
+    .wl { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; margin-bottom: 16px }
+    .wl-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; min-height: 50px }
+    .wl-row + .wl-row { border-top: 1px solid var(--border) }
+    .wl-row b { flex: 1; font-size: 1.05rem }
+    .wl-m { font-size: .88rem; color: var(--muted); border-radius: 6px; padding: 2px 8px; transition: background .3s, color .3s; cursor: pointer; text-align: right }
+    .wl-m.h { background: var(--sur2); color: transparent; min-width: 96px }
+    .wl-say { border: 0; background: var(--sur2); color: var(--accent); width: 34px; height: 34px; border-radius: 17px; flex: none; cursor: pointer }
+    .deck { position: relative; height: 340px; margin: 4px 0 8px; touch-action: none }
+    .wc { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; will-change: transform; user-select: none; -webkit-user-select: none }
+    .wc .w { font-size: 2.3rem; font-weight: 700; line-height: 1.15; text-align: center; word-break: break-word }
+    .wc .w.jp { font-size: 1.6rem }
+    .wc .m { font-size: 1.15rem; margin-top: 14px; min-height: 28px; text-align: center; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s }
+    .wc.shown .m { opacity: 1; transform: none }
+    .wc .tap { position: absolute; bottom: 22px; color: var(--muted); font-size: .8rem }
+    .wc .no { position: absolute; bottom: 44px; color: var(--muted); font-size: .8rem }
+    .wc .stamp { position: absolute; top: 22px; font-weight: 700; font-size: 1.3rem; padding: 4px 12px; border-radius: 8px; border: 3px solid; opacity: 0 }
+    .wc .st-r { left: 22px; color: var(--green); transform: rotate(-12deg) }
+    .wc .st-l { right: 22px; color: var(--red); transform: rotate(12deg) }
+    .wc-hint { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; margin: 6px 6px 14px }
+    .pre-col { display: flex; flex-direction: column; gap: 8px }
+
     #screen-quiz {
       padding: 0;
       min-height: 100dvh;
@@ -1091,6 +1119,26 @@
   </section>
 
   <!-- QUIZ -->
+  <section id="screen-wlist" class="screen">
+    <div class="pre-hdr"><button class="pre-x" onclick="exitQuiz()">✕</button><span class="pre-ttl">① 単語の一覧</span><span class="q-chip q-chip-m" id="wl-n"></span></div>
+    <div class="pre-cap">意味をタップすると5秒だけ見えます</div>
+    <div class="wl" id="wl"></div>
+    <div class="pre-col">
+      <button class="btn btn-blue btn-full" onclick="toCards()">覚えた。カードへ →</button>
+      <button class="btn btn-ghost btn-full" onclick="preToQuiz()">一覧とカードを飛ばしてテストへ</button>
+    </div>
+  </section>
+
+  <section id="screen-wcard" class="screen">
+    <div class="pre-hdr"><button class="pre-x" onclick="exitQuiz()">✕</button><span class="pre-ttl">② カード</span></div>
+    <div class="deck" id="deck"></div>
+    <div class="wc-hint"><span>← 知らない</span><span>知ってた →</span></div>
+    <div class="pre-col">
+      <button class="btn btn-ghost btn-full" id="wc-prev" onclick="cardPrev()">前の単語に戻る</button>
+      <button class="btn btn-ghost btn-full" onclick="preToQuiz()">カードを飛ばしてテストへ</button>
+    </div>
+  </section>
+
   <section id="screen-quiz" class="screen">
     <div class="quiz-wrap">
       <div class="quiz-hdr">
@@ -1275,7 +1323,7 @@
       document.getElementById('screen-' + name)?.classList.add('active');
       document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
       if (NAV_MAP[name]) document.getElementById(NAV_MAP[name])?.classList.add('active');
-      document.getElementById('bnav').style.display = (name === 'quiz' || name === 'result') ? 'none' : 'flex';
+      document.getElementById('bnav').style.display = (name === 'quiz' || name === 'result' || name === 'wlist' || name === 'wcard') ? 'none' : 'flex';
       if (name === 'home') renderHome();
       if (name === 'folders') renderFolders();
       if (name === 'test-setup') renderTestSetup();
@@ -1318,7 +1366,7 @@
     }
     function resumeSession() {
       const r = localStorage.getItem(SES_KEY); if (!r) return;
-      try { session = JSON.parse(r); go('quiz'); renderQuestion(); } catch (e) { localStorage.removeItem(SES_KEY); }
+      try { session = JSON.parse(r); startFlow(); } catch (e) { localStorage.removeItem(SES_KEY); }
     }
 
     // ── FOLDERS ─────────────────────────────────────────
@@ -1528,7 +1576,7 @@
       if (!selFID) return;
       const ws = shuffle(wInFolder(selFID).filter(w => !w.tag)).slice(0, Math.min(selCount_v, 9999));
       if (!ws.length) return;
-      createSes('test', ws, selDir_v, selFID); go('quiz'); renderQuestion();
+      createSes('test', ws, selDir_v, selFID); startFlow();
     }
 
     // ── REVIEW SETUP ─────────────────────────────────────
@@ -1600,7 +1648,7 @@
       if (!ws.length) { toast('対象の単語がありません'); return; }
       const selected = shuffle([...ws]).slice(0, Math.min(rvCount_v, ws.length));
       createSes(rvMode_v, selected, rvDir_v, fid);
-      go('quiz'); renderQuestion();
+      startFlow();
     }
     function startReview(mode, fid) {
       // called from result screen buttons – use current rv settings for dir
@@ -1608,7 +1656,7 @@
       const ws = mode === 'review' ? pool.filter(w => w.tag === '不安' || w.tag === '未知') : pool.filter(w => w.tag === '完璧');
       if (!ws.length) { toast(mode === 'review' ? '不安・未知タグの単語がありません' : '完璧タグの単語がありません'); return; }
       createSes(mode, shuffle([...ws]), rvDir_v, fid);
-      go('quiz'); renderQuestion();
+      startFlow();
     }
 
     // ── SESSION ──────────────────────────────────────────
@@ -1617,12 +1665,102 @@
       session = {
         mode, dir, folderId: fid || null,
         items: words.map(w => ({ word: { ...w }, correct: 0, wrong: 0, done: false })),
-        queue: words.map((_, i) => i), cTotal: 0, wTotal: 0
+        queue: words.map((_, i) => i), cTotal: 0, wTotal: 0,
+        pre: 'list', ci: 0  // 4択の前に ①一覧 → ②カード。済んだら消す（前に保存した続きは pre が無いので、そのまま4択から）
       };
       saveSes();
     }
     function saveSes() { localStorage.setItem(SES_KEY, JSON.stringify(session)); }
     function clearSes() { localStorage.removeItem(SES_KEY); session = null; }
+
+    // ── 4択の前: ①意味を隠した一覧 → ②カードを左右にスワイプ ──────
+    // 4択（タグの付け方）は前のまま。スワイプの結果は items[i].swipe に残すだけで、タグには使わない
+    function startFlow() {
+      if (session.pre === 'list') { go('wlist'); renderWList(); }
+      else if (session.pre === 'cards') { go('wcard'); renderDeck(); }
+      else { go('quiz'); renderQuestion(); }
+    }
+    function preToQuiz() { delete session.pre; delete session.ci; saveSes(); startFlow(); }
+    const preFront = w => session.dir === 'en2ja' ? w.en : w.ja, preBack = w => session.dir === 'en2ja' ? w.ja : w.en;
+    function renderWList() {
+      const el = document.getElementById('wl'); el.innerHTML = '';
+      document.getElementById('wl-n').textContent = session.items.length + '語';
+      session.items.forEach(it => {
+        const w = it.word, r = document.createElement('div'); r.className = 'wl-row';
+        r.innerHTML = "<b></b><span class='wl-m h'></span><button class='wl-say' aria-label='読み上げ'>▶︎</button>";
+        r.querySelector('b').textContent = preFront(w);
+        const m = r.querySelector('.wl-m'); m.textContent = preBack(w);
+        m.onclick = () => { speak(w.en); m.classList.remove('h'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.add('h'), 5000); };
+        r.querySelector('.wl-say').onclick = () => speak(w.en);
+        el.appendChild(r);
+      });
+    }
+    function toCards() { session.pre = 'cards'; session.ci = 0; saveSes(); startFlow(); cardSay(0); }
+    // 日→英のときは英語の音が答えになるので、めくったときは読まず、意味（英語）を出したときに読む
+    function cardSay(i) { const it = session.items[i]; if (it && session.dir === 'en2ja') speak(it.word.en); }
+
+    const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function spring(from, to, v0, { damping = 1, response = .35 } = {}, onF, onEnd) {
+      if (RM) { onF(to); onEnd && onEnd(); return { stop() { } } }
+      const k = Math.pow(2 * Math.PI / response, 2), c = 4 * Math.PI * damping / response; let x = from, v = v0, last = performance.now(), id, dead = false;
+      const step = t => { if (dead) return; let dt = Math.min(.032, (t - last) / 1000); last = t; const a = -k * (x - to) - c * v; v += a * dt; x += v * dt; onF(x);
+        if (Math.abs(x - to) < .5 && Math.abs(v) < 20) { onF(to); onEnd && onEnd(); return } id = requestAnimationFrame(step) };
+      id = requestAnimationFrame(step);
+      return { stop() { dead = true; cancelAnimationFrame(id) }, get x() { return x } };
+    }
+    const project = (v, d = .99) => (v / 1000) * d / (1 - d);
+    const rubber = (o, dim, c = .55) => (o * dim * c) / (dim + c * Math.abs(o));
+    let topC = null, anim = null;
+    function cardEl(i, depth) {
+      const w = session.items[i].word, c = document.createElement('div'); c.className = 'wc';
+      c.innerHTML = "<div class='no'></div><div class='stamp st-l'>知らない</div><div class='stamp st-r'>OK</div><div class='w'></div><div class='m'></div><div class='tap'>タップで意味</div>";
+      c.querySelector('.no').textContent = (i + 1) + ' / ' + session.items.length;
+      const fw = c.querySelector('.w'); fw.textContent = preFront(w); if (session.dir !== 'en2ja') fw.classList.add('jp');
+      c.querySelector('.m').textContent = preBack(w); c.dataset.i = i; place(c, depth, 0); return c;
+    }
+    function place(c, depth, p) { const d = Math.max(0, depth - p); c.style.transform = 'translateY(' + (d * 14) + 'px) scale(' + (1 - d * .05) + ')'; c.style.zIndex = 10 - depth; c.style.opacity = depth > 2 ? 0 : 1 }
+    function renderDeck() {
+      const dk = document.getElementById('deck'); dk.innerHTML = ''; const ci = session.ci || 0, n = session.items.length;
+      for (let k = Math.min(n - 1, ci + 2); k >= ci; k--) dk.appendChild(cardEl(k, k - ci));
+      topC = dk.lastChild; if (topC) bindCard(topC);
+      document.getElementById('wc-prev').style.display = ci === 0 ? 'none' : '';
+    }
+    function setX(c, x) {
+      const VW = innerWidth; c.style.transform = 'translateX(' + x + 'px) rotate(' + (x / VW * 14) + 'deg)';
+      const p = Math.min(1, Math.abs(x) / (VW * .45)), q = Math.min(1, Math.abs(x) / (VW * .22));
+      c.querySelector('.st-r').style.opacity = x > 0 ? q : 0; c.querySelector('.st-l').style.opacity = x < 0 ? q : 0;
+      [...document.getElementById('deck').children].filter(b => b !== c && b.style.pointerEvents !== 'none').reverse().forEach((b, k) => place(b, k + 1, p));
+    }
+    function flyX(c, x) { const VW = innerWidth; c.style.transform = 'translateX(' + x + 'px) rotate(' + (x / VW * 14) + 'deg)'; c.style.opacity = Math.max(0, 1 - Math.abs(x) / (VW * 1.3)) }
+    function bindCard(c) {
+      let x0 = null, x = 0, hist = [], moved = false;
+      c.addEventListener('pointerdown', e => { if (anim) { anim.stop(); x = anim.x; anim = null } c.setPointerCapture(e.pointerId); x0 = e.clientX - x; hist = [[e.clientX, e.timeStamp]]; moved = false });
+      c.addEventListener('pointermove', e => { if (x0 === null) return; const dx = e.clientX - x0; if (Math.abs(dx) > 10) moved = true;
+        x = c.classList.contains('shown') ? dx : rubber(dx, innerWidth * .5, .35); setX(c, x); hist.push([e.clientX, e.timeStamp]); if (hist.length > 5) hist.shift() });
+      const up = () => {
+        if (x0 === null) return; x0 = null; const a = hist[0], b = hist[hist.length - 1], v = b[1] > a[1] ? (b[0] - a[0]) / (b[1] - a[1]) * 1000 : 0;
+        // タップで意味を出す（音は鳴らさない。日→英のときだけ、答えの英語を読む）
+        if (!moved && !c.classList.contains('shown')) { c.classList.add('shown'); c.querySelector('.tap').textContent = '左右にスワイプ'; setX(c, 0); if (session.dir !== 'en2ja') speak(session.items[+c.dataset.i].word.en); return }
+        const end = x + project(v), VW = innerWidth;
+        if (c.classList.contains('shown') && Math.abs(end) > VW * .35) {
+          const dir = end > 0 ? 'r' : 'l', to = (end > 0 ? 1 : -1) * (VW * 1.3);
+          c.style.pointerEvents = 'none'; c.style.zIndex = 20; const fly = spring(x, to, v, { damping: 1, response: .3 }, z => flyX(c, z), () => c.remove());
+          setTimeout(() => { fly.stop(); c.remove() }, 900);
+          cardSay(+c.dataset.i + 1); commitCard(dir);
+        } else anim = spring(x, 0, v, { damping: .8, response: .35 }, z => { x = z; setX(c, z) }, () => anim = null);
+      };
+      c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    }
+    function commitCard(dir) {
+      const ci = session.ci; session.items[ci].swipe = dir; session.ci = ci + 1; saveSes();
+      if (session.ci < session.items.length) {
+        const dk = document.getElementById('deck'), nx = session.ci + 2;
+        if (nx < session.items.length) dk.insertBefore(cardEl(nx, 2), dk.firstChild);
+        const rest = [...dk.children].filter(b => b.style.pointerEvents !== 'none'); rest.reverse().forEach((b, k) => place(b, k, 0));
+        topC = rest[0]; bindCard(topC); document.getElementById('wc-prev').style.display = '';
+      } else setTimeout(preToQuiz, 280);
+    }
+    function cardPrev() { if (session.ci > 0) { session.ci--; saveSes(); renderDeck(); cardSay(session.ci) } }
 
     // ── QUIZ ─────────────────────────────────────────────
     function renderQuestion() {
